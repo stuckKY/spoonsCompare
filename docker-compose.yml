@@ -1,0 +1,33 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: spoons_compare
+      POSTGRES_USER: spoons
+      POSTGRES_PASSWORD: spoons
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spoons -d spoons_compare"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  app:
+    build:
+      context: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://spoons:spoons@db:5432/spoons_compare
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres_data:
+

@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wetherspoons Pint Rankings Map</title>
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    >
+    <style>
+      :root {
+        --ink: #1f2a1f;
+        --paper: #f6f2e8;
+        --panel: rgba(255, 251, 242, 0.92);
+        --accent: #1e6b52;
+        --accent-soft: #d8eadf;
+        --line: #cfbf9b;
+        --muted: #6a6c60;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(223, 194, 124, 0.5), transparent 28%),
+          linear-gradient(135deg, #efe0b8 0%, #f5f0e2 45%, #dbe9d8 100%);
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      .page {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+      .hero {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 2fr 1fr;
+        align-items: start;
+        margin-bottom: 28px;
+      }
+      .card {
+        background: var(--panel);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(117, 96, 48, 0.18);
+        box-shadow: 0 18px 36px rgba(65, 54, 30, 0.12);
+        border-radius: 18px;
+        padding: 22px;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 4rem);
+        line-height: 0.95;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+      .nav {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .nav a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      .meta {
+        display: grid;
+        gap: 12px;
+      }
+      .pill {
+        display: inline-block;
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+        margin-bottom: 10px;
+      }
+      .map-shell {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 2.4fr 1fr;
+      }
+      #ranking-map {
+        min-height: 640px;
+        border-radius: 24px;
+        border: 1px solid rgba(117, 96, 48, 0.18);
+        box-shadow: 0 18px 36px rgba(65, 54, 30, 0.12);
+        overflow: hidden;
+      }
+      .legend,
+      .filters,
+      .empty {
+        background: var(--panel);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(117, 96, 48, 0.18);
+        box-shadow: 0 18px 36px rgba(65, 54, 30, 0.12);
+        border-radius: 18px;
+        padding: 22px;
+      }
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .filters {
+        display: grid;
+        gap: 14px;
+      }
+      .filter-block {
+        display: grid;
+        gap: 8px;
+      }
+      .filter-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .filter-value {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+      }
+      .filter-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      button {
+        border: none;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        padding: 10px 16px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: rgba(30, 107, 82, 0.12);
+        color: var(--accent);
+      }
+      .swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(31, 42, 31, 0.22);
+      }
+      .small {
+        font-size: 0.92rem;
+      }
+      .leaflet-popup-content {
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      @media (max-width: 980px) {
+        .hero,
+        .map-shell {
+          grid-template-columns: 1fr;
+        }
+        #ranking-map {
+          min-height: 520px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <article class="card">
+          <div class="pill">Map View</div>
+          <h1>Browse venue rankings across the map.</h1>
+          <p>
+            Markers are coloured from green to red based on rank percentile. Zoom and pan to inspect an area,
+            then open a marker to see the venue, rank, average pint price, and sample shared pints.
+          </p>
+          <div class="nav">
+            <a href="/">Ranking Table</a>
+            <a href="/map">Map View</a>
+          </div>
+        </article>
+        <aside class="card meta">
+          <div>
+            <strong>Status</strong><br>
+            {% if latest_run %}
+              {{ latest_run.status|capitalize }}
+            {% else %}
+              Idle
+            {% endif %}
+          </div>
+          <div>
+            <strong>Mappable venues</strong><br>
+            {{ map_points|length }}
+          </div>
+          {% if latest_payload.last_refreshed_at %}
+            <div>
+              <strong>Last refresh</strong><br>
+              {{ latest_payload.last_refreshed_at }}
+            </div>
+          {% endif %}
+          {% if latest_payload.next_auto_refresh_at %}
+            <div>
+              <strong>Next auto refresh</strong><br>
+              {{ latest_payload.next_auto_refresh_at }}
+            </div>
+          {% endif %}
+        </aside>
+      </section>
+
+      {% if map_points %}
+        <section class="map-shell">
+          <div id="ranking-map" aria-label="Wetherspoons ranking map"></div>
+          <div class="meta">
+            <aside class="filters">
+              <strong>Filter Map</strong>
+              <div class="filter-block">
+                <div class="filter-header">
+                  <label for="rank-filter">Highest rank to show</label>
+                  <span id="rank-filter-value" class="filter-value"></span>
+                </div>
+                <input id="rank-filter" type="range" min="1" step="1">
+              </div>
+              <div class="filter-block">
+                <div class="filter-header">
+                  <label for="price-filter">Max average pint price</label>
+                  <span id="price-filter-value" class="filter-value"></span>
+                </div>
+                <input id="price-filter" type="range" min="0" step="0.01">
+              </div>
+              <p id="filter-summary" class="small"></p>
+              <div class="filter-actions">
+                <button id="reset-filters" type="button" class="secondary">Reset Filters</button>
+              </div>
+            </aside>
+            <aside class="legend">
+              <strong>Marker Guide</strong>
+              <div class="legend-row">
+                <span class="swatch" style="background:#1f8f5f;"></span>
+                <span class="small">Best-value venues</span>
+              </div>
+              <div class="legend-row">
+                <span class="swatch" style="background:#f1b24a;"></span>
+                <span class="small">Middle of the pack</span>
+              </div>
+              <div class="legend-row">
+                <span class="swatch" style="background:#c94d4d;"></span>
+                <span class="small">Most expensive venues</span>
+              </div>
+              <p class="small">
+                Scroll to zoom, drag to move, and click a marker to inspect the venue details from the latest completed ranking run.
+              </p>
+            </aside>
+          </div>
+        </section>
+      {% else %}
+        <section class="empty">
+          <strong>No map data available yet.</strong>
+          <p>
+            Once rankings exist and venues have coordinates, they will appear here automatically.
+          </p>
+        </section>
+      {% endif %}
+    </main>
+
+    {% if map_points %}
+      <script
+        src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""
+      ></script>
+      <script>
+        const mapPoints = {{ map_points|tojson }};
+        const map = L.map("ranking-map", {
+          scrollWheelZoom: true,
+          zoomControl: true,
+        });
+
+        const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          maxZoom: 18,
+          attribution: "&copy; OpenStreetMap contributors",
+        });
+        tiles.addTo(map);
+
+        const totalPoints = Math.max(mapPoints.length - 1, 1);
+        const markerLayer = L.layerGroup().addTo(map);
+        const rankFilter = document.getElementById("rank-filter");
+        const rankFilterValue = document.getElementById("rank-filter-value");
+        const priceFilter = document.getElementById("price-filter");
+        const priceFilterValue = document.getElementById("price-filter-value");
+        const filterSummary = document.getElementById("filter-summary");
+        const resetFilters = document.getElementById("reset-filters");
+        const maxRank = Math.max(...mapPoints.map((point) => point.rank));
+        const maxPrice = Math.max(...mapPoints.map((point) => Number(point.average_price_gbp)));
+        const minPrice = Math.min(...mapPoints.map((point) => Number(point.average_price_gbp)));
+
+        rankFilter.max = String(maxRank);
+        rankFilter.value = String(maxRank);
+        priceFilter.min = String(minPrice.toFixed(2));
+        priceFilter.max = String(maxPrice.toFixed(2));
+        priceFilter.value = String(maxPrice.toFixed(2));
+
+        function colorForRank(rank) {
+          const ratio = totalPoints === 0 ? 0 : (rank - 1) / totalPoints;
+          const hue = 140 - (ratio * 140);
+          return `hsl(${hue}, 58%, 48%)`;
+        }
+
+        function popupHtml(point) {
+          const samplePints = point.sample_pints && point.sample_pints.length
+            ? point.sample_pints
+                .map((pint) => `${pint.name} (GBP ${Number(pint.price_gbp).toFixed(2)})`)
+                .join("<br>")
+            : "No sample pints available";
+          return `
+            <strong>${point.venue_name}</strong><br>
+            Rank: ${point.rank}<br>
+            Average pint price: GBP ${Number(point.average_price_gbp).toFixed(2)}<br>
+            Comparable pints: ${point.comparable_pints_count}<br>
+            ${point.town || "Unknown town"} ${point.postcode || ""}<br><br>
+            ${samplePints}<br><br>
+            <a href="/venues/${point.venue_ref}">View full pint list</a>
+          `;
+        }
+
+        function updateFilterLabels() {
+          rankFilterValue.textContent = `Top ${rankFilter.value}`;
+          priceFilterValue.textContent = `GBP ${Number(priceFilter.value).toFixed(2)}`;
+        }
+
+        function applyFilters() {
+          updateFilterLabels();
+          markerLayer.clearLayers();
+
+          const filtered = mapPoints.filter((point) => (
+            point.rank <= Number(rankFilter.value)
+            && Number(point.average_price_gbp) <= Number(priceFilter.value)
+          ));
+
+          filterSummary.textContent = `${filtered.length} venues shown out of ${mapPoints.length}`;
+
+          const bounds = [];
+          filtered.forEach((point) => {
+            const latLng = [point.latitude, point.longitude];
+            bounds.push(latLng);
+            const marker = L.circleMarker(latLng, {
+              radius: 8,
+              color: colorForRank(point.rank),
+              fillColor: colorForRank(point.rank),
+              fillOpacity: 0.84,
+              weight: 2,
+            });
+            marker.bindPopup(popupHtml(point));
+            marker.addTo(markerLayer);
+          });
+
+          if (bounds.length === 0) {
+            map.setView([54.5, -2.5], 6);
+            return;
+          }
+          if (bounds.length === 1) {
+            map.setView(bounds[0], 12);
+            return;
+          }
+          map.fitBounds(bounds, { padding: [32, 32] });
+        }
+
+        rankFilter.addEventListener("input", applyFilters);
+        priceFilter.addEventListener("input", applyFilters);
+        resetFilters.addEventListener("click", () => {
+          rankFilter.value = String(maxRank);
+          priceFilter.value = String(maxPrice.toFixed(2));
+          applyFilters();
+        });
+
+        applyFilters();
+      </script>
+    {% endif %}
+  </body>
+</html>

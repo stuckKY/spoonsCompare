@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ venue_payload.venue.name }} Pint Prices</title>
+    <style>
+      :root {
+        --ink: #1f2a1f;
+        --paper: #f6f2e8;
+        --panel: rgba(255, 251, 242, 0.92);
+        --accent: #1e6b52;
+        --accent-soft: #d8eadf;
+        --muted: #6a6c60;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(223, 194, 124, 0.5), transparent 28%),
+          linear-gradient(135deg, #efe0b8 0%, #f5f0e2 45%, #dbe9d8 100%);
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+      .hero {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 2fr 1fr;
+        margin-bottom: 28px;
+      }
+      .card, table {
+        background: var(--panel);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(117, 96, 48, 0.18);
+        box-shadow: 0 18px 36px rgba(65, 54, 30, 0.12);
+      }
+      .card {
+        border-radius: 18px;
+        padding: 22px;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.6rem);
+        line-height: 0.96;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+      }
+      .pill {
+        display: inline-block;
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+        margin-bottom: 10px;
+      }
+      .nav {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .nav a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        border-radius: 18px;
+        overflow: hidden;
+      }
+      th, td {
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(117, 96, 48, 0.12);
+        text-align: left;
+      }
+      th {
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      tbody tr:nth-child(odd) {
+        background: rgba(255, 255, 255, 0.35);
+      }
+      .number {
+        text-align: right;
+        white-space: nowrap;
+      }
+      @media (max-width: 800px) {
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        table, thead, tbody, th, td, tr {
+          display: block;
+        }
+        thead {
+          display: none;
+        }
+        td {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+        }
+        td::before {
+          content: attr(data-label);
+          color: var(--muted);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <article class="card">
+          <div class="pill">Venue Prices</div>
+          <h1>{{ venue_payload.venue.name }}</h1>
+          <p>
+            {% if venue_payload.venue.town %}{{ venue_payload.venue.town }}{% endif %}
+            {% if venue_payload.venue.postcode %} · {{ venue_payload.venue.postcode }}{% endif %}
+          </p>
+          <div class="nav">
+            <a href="/">Ranking Table</a>
+            <a href="/map">Map View</a>
+            <a href="/api/venues/{{ venue_payload.venue.venue_ref }}">JSON</a>
+          </div>
+        </article>
+        <aside class="card">
+          <strong>Latest completed run</strong><br>
+          {{ venue_payload.last_refreshed_at or "Unknown" }}<br><br>
+          <strong>Rank</strong><br>
+          {% if venue_payload.ranking.rank %}
+            {{ venue_payload.ranking.rank }}
+          {% else %}
+            Not ranked
+          {% endif %}<br><br>
+          <strong>Average pint price</strong><br>
+          {% if venue_payload.ranking.average_price_gbp is not none %}
+            GBP {{ "%.2f"|format(venue_payload.ranking.average_price_gbp) }}
+          {% else %}
+            Unknown
+          {% endif %}<br><br>
+          <strong>Comparable pints</strong><br>
+          {{ venue_payload.ranking.comparable_pints_count }}
+        </aside>
+      </section>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Drink</th>
+            <th>Portion</th>
+            <th class="number">Units</th>
+            <th class="number">Price</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for price in venue_payload.prices %}
+            <tr>
+              <td data-label="Drink">{{ price.name }}</td>
+              <td data-label="Portion">{{ price.portion }}</td>
+              <td data-label="Units" class="number">
+                {% if price.units is not none %}
+                  {{ "%.2f"|format(price.units) }}
+                {% else %}
+                  -
+                {% endif %}
+              </td>
+              <td data-label="Price" class="number">GBP {{ "%.2f"|format(price.price_gbp) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

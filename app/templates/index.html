@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wetherspoons Pint Rankings</title>
+    <style>
+      :root {
+        --ink: #1f2a1f;
+        --paper: #f6f2e8;
+        --panel: rgba(255, 251, 242, 0.92);
+        --accent: #1e6b52;
+        --accent-soft: #d8eadf;
+        --line: #cfbf9b;
+        --muted: #6a6c60;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          radial-gradient(circle at top left, rgba(223, 194, 124, 0.5), transparent 28%),
+          linear-gradient(135deg, #efe0b8 0%, #f5f0e2 45%, #dbe9d8 100%);
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      .page {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding: 32px 20px 56px;
+      }
+      .hero {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 2fr 1fr;
+        align-items: start;
+        margin-bottom: 28px;
+      }
+      .card, table {
+        background: var(--panel);
+        backdrop-filter: blur(6px);
+        border: 1px solid rgba(117, 96, 48, 0.18);
+        box-shadow: 0 18px 36px rgba(65, 54, 30, 0.12);
+      }
+      .card {
+        border-radius: 18px;
+        padding: 22px;
+      }
+      h1 {
+        font-size: clamp(2rem, 5vw, 4.2rem);
+        line-height: 0.95;
+        margin: 0 0 12px;
+      }
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+      }
+      .meta {
+        display: grid;
+        gap: 12px;
+      }
+      .pill {
+        display: inline-block;
+        background: var(--accent-soft);
+        color: var(--accent);
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.9rem;
+        margin-bottom: 10px;
+      }
+      button {
+        border: none;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        padding: 12px 18px;
+        font: inherit;
+        cursor: pointer;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        border-radius: 18px;
+        overflow: hidden;
+      }
+      th, td {
+        padding: 14px 16px;
+        border-bottom: 1px solid rgba(117, 96, 48, 0.12);
+        text-align: left;
+      }
+      th {
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      tbody tr:nth-child(odd) {
+        background: rgba(255, 255, 255, 0.35);
+      }
+      .number {
+        text-align: right;
+        white-space: nowrap;
+      }
+      .empty {
+        padding: 28px;
+      }
+      .status-box {
+        border-radius: 14px;
+        padding: 14px 16px;
+        border: 1px solid rgba(117, 96, 48, 0.12);
+        background: rgba(255,255,255,0.45);
+      }
+      .status-running {
+        background: rgba(216, 234, 223, 0.7);
+      }
+      .status-failed {
+        background: rgba(245, 216, 210, 0.85);
+      }
+      .status-completed {
+        background: rgba(230, 239, 249, 0.8);
+      }
+      .meta-list {
+        margin: 0;
+      }
+      .small {
+        font-size: 0.92rem;
+      }
+      .nav {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .nav a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      @media (max-width: 800px) {
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        table, thead, tbody, th, td, tr {
+          display: block;
+        }
+        thead {
+          display: none;
+        }
+        tbody tr {
+          padding: 12px 0;
+        }
+        td {
+          display: flex;
+          justify-content: space-between;
+          gap: 16px;
+        }
+        td::before {
+          content: attr(data-label);
+          color: var(--muted);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <article class="card">
+          <div class="pill">Shared Pint Ranking</div>
+          <h1>Find the cheapest Wetherspoons for like-for-like pints.</h1>
+          <p>
+            This view ranks venues using the average price of pint products that appear in more than one venue.
+            It excludes non-pint portions and keeps venue coordinates ready for a later map view.
+          </p>
+          <div class="nav">
+            <a href="/">Ranking Table</a>
+            <a href="/map">Map View</a>
+          </div>
+        </article>
+        <aside class="card meta">
+          <div>
+            <strong>Status</strong><br>
+            {% if latest_run %}
+              {{ latest_run.status|capitalize }}
+            {% else %}
+              Idle
+            {% endif %}
+          </div>
+          <div>
+            <strong>Last refresh</strong><br>
+            {% if latest_run and latest_run.completed_at %}
+              {{ latest_run.completed_at.strftime("%Y-%m-%d %H:%M:%S %Z") }}
+            {% else %}
+              No data ingested yet
+            {% endif %}
+          </div>
+          {% if latest_payload.next_auto_refresh_at %}
+            <div>
+              <strong>Next auto refresh</strong><br>
+              {{ latest_payload.next_auto_refresh_at }}
+            </div>
+          {% endif %}
+          <form method="post" action="/refresh">
+            <input type="hidden" name="confirm" value="1">
+            <button type="submit">Refresh Rankings</button>
+          </form>
+          {% if latest_run %}
+            <section class="status-box status-{{ latest_run.status }}">
+              <strong>{{ latest_payload.summary.message or "Latest run summary" }}</strong><br>
+              <span class="small">
+                Venues processed: {{ latest_payload.progress.processed_venues }}/{{ latest_payload.progress.total_venues }}
+                {% if latest_payload.progress.succeeded_venues %}
+                  · Succeeded: {{ latest_payload.progress.succeeded_venues }}
+                {% endif %}
+                {% if latest_payload.progress.skipped_venues %}
+                  · Skipped: {{ latest_payload.progress.skipped_venues }}
+                {% endif %}
+                {% if latest_payload.progress.rankings_count %}
+                  · Rankings: {{ latest_payload.progress.rankings_count }}
+                {% endif %}
+              </span>
+              {% if latest_payload.summary.venues_cached or latest_payload.summary.venues_live_attempted or latest_payload.summary.venues_deferred %}
+                <p class="small">
+                  {% if latest_payload.summary.venues_cached %}
+                    Cached venues reused: {{ latest_payload.summary.venues_cached }}
+                  {% endif %}
+                  {% if latest_payload.summary.venues_live_attempted %}
+                    · Live venues attempted: {{ latest_payload.summary.venues_live_attempted }}
+                  {% endif %}
+                  {% if latest_payload.summary.venues_deferred %}
+                    · Deferred to later runs: {{ latest_payload.summary.venues_deferred }}
+                  {% endif %}
+                </p>
+              {% endif %}
+              {% if latest_payload.progress.current_venue_name %}
+                <p class="small">
+                  Current venue: {{ latest_payload.progress.current_venue_name }}
+                  {% if latest_payload.progress.current_venue_ref %}
+                    (#{{ latest_payload.progress.current_venue_ref }})
+                  {% endif %}
+                </p>
+              {% endif %}
+              {% if latest_payload.last_error %}
+                <p class="small">{{ latest_payload.last_error }}</p>
+              {% elif latest_payload.summary.skipped_venues %}
+                <p class="small">
+                  Example skipped venue:
+                  {{ latest_payload.summary.skipped_venues[0].name }} ({{ latest_payload.summary.skipped_venues[0].reason }})
+                </p>
+              {% endif %}
+            </section>
+          {% endif %}
+          <p>API endpoint: <code>/api/rankings</code></p>
+        </aside>
+      </section>
+
+      {% if rankings %}
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Venue</th>
+              <th>Town</th>
+              <th>Postcode</th>
+              <th class="number">Comparable Pints</th>
+              <th class="number">Average Pint Price</th>
+              <th>Sample Pints</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ranking in rankings %}
+              <tr>
+                <td data-label="Rank">{{ ranking.rank }}</td>
+                <td data-label="Venue">{{ ranking.venue_name }}</td>
+                <td data-label="Town">{{ ranking.town or "Unknown" }}</td>
+                <td data-label="Postcode">{{ ranking.postcode or "Unknown" }}</td>
+                <td data-label="Comparable Pints" class="number">{{ ranking.comparable_pints_count }}</td>
+                <td data-label="Average Pint Price" class="number">GBP {{ "%.2f"|format(ranking.average_price_gbp) }}</td>
+                <td data-label="Sample Pints">
+                  {% if ranking.sample_pints %}
+                    {% for pint in ranking.sample_pints %}
+                      {{ pint.name }} (GBP {{ "%.2f"|format(pint.price_gbp) }}){% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                  {% else %}
+                    None
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <section class="card empty">
+          <strong>No rankings available yet.</strong>
+          {% if latest_run and latest_run.status == "running" %}
+            <p>
+              A refresh is currently running in the background.
+              Progress: {{ latest_payload.progress.processed_venues }}/{{ latest_payload.progress.total_venues }} venues processed.
+            </p>
+          {% elif latest_run and latest_run.status == "failed" %}
+            <p>The latest refresh failed before rankings could be calculated. Check the run summary above for the error.</p>
+          {% elif latest_run and latest_run.status == "completed" %}
+            <p>The latest refresh completed, but no shared pint rankings were produced. The summary above shows how many venues were skipped.</p>
+          {% else %}
+            <p>Run the first refresh to ingest venues, extract pint prices, and calculate the initial ranking table.</p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </main>
+  </body>
+</html>
